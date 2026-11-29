@@ -1,4 +1,6 @@
-# Agent-Causality
+<h1 align="center">
+  <img src="https://raw.githubusercontent.com/Psionic-labs/Agent-Causality/main/docs/media/agent-causality-logo-dark.png" alt="Agent-Causality" width="640" />
+</h1>
 
 [![Listed in awesome-agent-observability](https://img.shields.io/badge/listed%20in-awesome--agent--observability-blue)](https://github.com/anhermon/awesome-agent-observability#evaluation-and-testing)
 [![PyPI version](https://img.shields.io/pypi/v/agent-causality?label=PyPI)](https://pypi.org/project/agent-causality/)
