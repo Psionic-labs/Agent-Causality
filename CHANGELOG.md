@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.2] - 2026-11-30
+
+- The PyPI guide now includes runnable CLI and SDK examples, an illustrated
+  Explorer tour, and instructions for capture, storage, and benchmarks.
+- The guide recommends the live OpenCode walkthrough for testing capture and
+  explains how the PyPI receiver and npm plugin work together.
+- The Python package metadata now declares AGPL-3.0-only, matching the npm
+  plugin. The licensing guide describes the commercial licensing option.
+
+### npm plugin 0.1.9
+
+- The npm guide now shows the OpenCode V1 setup, the required PyPI receiver,
+  and how to inspect an OpenCode session in the Explorer.
+
 ## [0.3.1] - 2026-11-16
 
 ### Visual DAG Explorer

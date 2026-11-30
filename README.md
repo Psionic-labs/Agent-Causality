@@ -52,7 +52,15 @@ uv sync
 | `agent-causality[all]` | All three Python extras |
 
 Use the same extra with `uv add` or run `uv sync --extra EXTRA` in the
-checkout. Live OpenCode capture also requires its npm plugin.
+checkout.
+
+> **Package-only OpenCode setup.** Install both packages for the full live
+> OpenCode workflow. The [PyPI package](https://pypi.org/project/agent-causality/)
+> (`agent-causality`) provides the receiver, SQLite storage, CLI, and Explorer.
+> The [npm package](https://www.npmjs.com/package/@psionic-labs/opencode-agent-causality)
+> (`@psionic-labs/opencode-agent-causality`) captures and forwards OpenCode
+> events. Follow [Capture an OpenCode session](#capture-an-opencode-session)
+> to install and use both.
 
 ## Replay a failed decision
 
@@ -222,15 +230,15 @@ startup. Use a desktop window for the graph.
 
 **Causal chain**
 
-![The bundled retry trace's two recorded events in the Causal chain tab](docs/screenshots/features/causal-chain.png)
+![The bundled retry trace's two recorded events in the Causal chain tab](https://raw.githubusercontent.com/Psionic-labs/Agent-Causality/main/docs/screenshots/features/causal-chain.png)
 
 **Provenance**
 
-![Resource chain with recorded reads and writes in the Replit reconstruction](docs/screenshots/features/provenance.png)
+![Resource chain with recorded reads and writes in the Replit reconstruction](https://raw.githubusercontent.com/Psionic-labs/Agent-Causality/main/docs/screenshots/features/provenance.png)
 
 **Interaction**
 
-![Approval decision with two recorded parents in the Interaction tab](docs/screenshots/features/interaction.png)
+![Approval decision with two recorded parents in the Interaction tab](https://raw.githubusercontent.com/Psionic-labs/Agent-Causality/main/docs/screenshots/features/interaction.png)
 
 **Evidence**
 
@@ -263,6 +271,12 @@ Run `curl http://127.0.0.1:8766/api/overview` to get the graph and event IDs.
 | `/api/ai-diagnosis` | On-demand model interpretation when OpenRouter is configured |
 
 ## Capture an OpenCode session
+
+This is the recommended way to test Agent-Causality on a real coding-agent
+session today. The walkthrough exercises live event capture, SQLite
+persistence, and inspection in the Explorer. The committed benchmark
+records five real sessions using this capture path.
+[OpenCode benchmark results](https://github.com/Psionic-labs/Agent-Causality/blob/main/benchmark/results/opencode/opencode.md)
 
 Use OpenCode 1.19.0, the version used for the live benchmark. The capture
 plugin uses the OpenCode V1 API. Connect a model provider in OpenCode with
