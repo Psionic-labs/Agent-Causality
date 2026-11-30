@@ -2,334 +2,342 @@
   <img src="https://raw.githubusercontent.com/Psionic-labs/Agent-Causality/main/docs/media/agent-causality-logo-dark.png" alt="Agent-Causality" width="640" />
 </h1>
 
-[![Listed in awesome-agent-observability](https://img.shields.io/badge/listed%20in-awesome--agent--observability-blue)](https://github.com/anhermon/awesome-agent-observability#evaluation-and-testing)
 [![PyPI version](https://img.shields.io/pypi/v/agent-causality?label=PyPI)](https://pypi.org/project/agent-causality/)
-[![PyPI Downloads](https://static.pepy.tech/personalized-badge/agent-causality?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=pypi%20downloads)](https://pepy.tech/projects/agent-causality)
 [![npm version](https://img.shields.io/npm/v/@psionic-labs/opencode-agent-causality)](https://www.npmjs.com/package/@psionic-labs/opencode-agent-causality)
-[![npm downloads](https://img.shields.io/npm/d18m/@psionic-labs/opencode-agent-causality?label=npm%20downloads&labelColor=black&color=green)](https://www.npmjs.com/package/@psionic-labs/opencode-agent-causality)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/)
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-green)](https://github.com/Psionic-labs/Agent-Causality/blob/main/LICENSE)
-[![Website](https://img.shields.io/badge/website-live-orange)](https://psionic-labs.github.io/Agent-Causality/)
-[![OpenCode 1.19+](https://img.shields.io/badge/opencode-1.19%2B-purple)](https://opencode.ai)
 
-<p align="center">
-  <img src="https://github.com/Psionic-labs/Agent-Causality/raw/main/mascot.png" alt="Agent-Causality mascot, a small detective robot examining a causal graph through a magnifying glass" width="300" />
-</p>
-
-*Causal debugging for branching multi-agent systems, with capture adapters for OpenCode and LangGraph.*
-
-Agent-Causality records what your agents did as a causal event graph, then
-explains failures with grounded evidence instead of guesses.
-
-> **This README is identical on both registries.** The full system needs
-> **both** packages:
->
-> - **Python (`agent-causality` on PyPI)** provides the SDK, CLI, ingest
->   receiver (`causality-opencode-ingest`), and Visual DAG Explorer
->   (`causality-explorer`). Installing only this gives you the offline demo
->   but no live OpenCode capture.
-> - **JavaScript (`@psionic-labs/opencode-agent-causality` on npm)** is the
->   OpenCode plugin. It captures telemetry only. Installing only this gives
->   you events with nowhere to persist or view them.
->
-> Source: <https://github.com/Psionic-labs/Agent-Causality>
+Agent-Causality records agent runs as event graphs. You can trace a failure
+back through its recorded dependencies. If you register a decision evaluator
+and baseline inputs, you can replay the decision to see which input changes
+would change its outcome.
 
 [Website](https://psionic-labs.github.io/Agent-Causality/) ·
-[Demo video](#demo-video) ·
-[Install](#install--you-need-both-packages) ·
-[30-second demo](#try-it-in-30-seconds-no-server-key-or-network) ·
-[Single-run capture](#single-run-capture-ingest--opencode--explorer) ·
-[Explorer](#see-it-visual-dag-explorer) ·
-[OpenCode](#works-with-opencode) ·
-[LangGraph](#works-with-langgraph) ·
-[Research paper](#research-paper) ·
-[Docs](#documentation)
+[Video walkthrough](https://www.youtube.com/watch?v=bogmzYe9Hzs) ·
+[Getting started](https://github.com/Psionic-labs/Agent-Causality/blob/main/GETTING_STARTED.md)
 
----
+- [Install](#install)
+- [Replay a failed decision](#replay-a-failed-decision)
+- [Use the CLI](#use-the-cli)
+- [Tour the Explorer](#tour-the-explorer)
+- [Capture OpenCode](#capture-an-opencode-session), [LangGraph](#capture-a-langgraph-run), or [your own Python agents](#instrument-your-own-python-agents)
+- [Use OpenRouter](#generate-an-openrouter-explanation) or [PostgreSQL](#use-postgresql)
+- [Run the benchmarks](#run-the-benchmarks) and [verify the checkout](#develop-and-verify-the-checkout)
 
-## Demo video
+## Install
 
-[![Agent-Causality demo, watch on YouTube](https://img.youtube.com/vi/bogmzYe9Hzs/maxresdefault.jpg)](https://www.youtube.com/watch?v=bogmzYe9Hzs)
+Use Python 3.11 or later. The Python package installs the SDK, the
+`causality` CLI (also available as `agent-causality`), the Explorer,
+the OpenCode receiver, and the benchmark runner.
 
-*Full walkthrough, click the thumbnail to watch on YouTube.*
+```bash
+python -m pip install agent-causality
+```
 
-*The reel also plays in-page on the [website](https://psionic-labs.github.io/Agent-Causality/#demo), alongside the interactive walkthrough.*
+In a project managed by uv, use `uv add agent-causality`. To work from source,
+clone the repository and run `uv sync` from its root. Prefix commands from the
+Python package with `uv run` when using the checkout.
 
-*The Video follows the Single-run capture given below*
+```bash
+git clone https://github.com/Psionic-labs/Agent-Causality.git
+cd Agent-Causality
+uv sync
+```
 
----
-
-## Why it exists
-
-Logs and traces show *what happened*. When several agents branch, merge, and
-share state, that isn't enough to tell *what actually caused* a bad outcome.
-
-Agent-Causality adds three things ordinary observability lacks:
-
-| Gap in ordinary observability | What Agent-Causality records |
+| Optional extra | What it installs |
 | --- | --- |
-| Scattered logs, no links | **Explicit causal parents** for every event |
-| Decisions with no reference point | **Decision contracts with baselines** |
-| Guesses about "what if" | **Counterfactual replay** that tests which inputs flip the outcome |
+| `agent-causality[explain]` | HTTP client for OpenRouter explanations |
+| `agent-causality[langgraph]` | LangChain Core for the LangGraph adapter |
+| `agent-causality[postgres]` | PostgreSQL driver |
+| `agent-causality[all]` | All three Python extras |
 
-```text
-Agent execution → event capture → causal graph → slice / provenance / interaction → grounded diagnosis
-```
+Use the same extra with `uv add` or run `uv sync --extra EXTRA` in the
+checkout. Live OpenCode capture also requires its npm plugin.
 
----
+## Replay a failed decision
 
-## Install — you need BOTH packages
-
-Published as `agent-causality==0.3.1`
-([PyPI](https://pypi.org/project/agent-causality/)) and
-`@psionic-labs/opencode-agent-causality==0.1.8`
-([npm](https://www.npmjs.com/package/@psionic-labs/opencode-agent-causality)).
-Requires Python 3.11+ and [`uv`](https://docs.astral.sh/uv/)
-for source checkouts; PyPI/npm consumers only need `pip`/`opencode`.
+Run the offline example after installing the Python package.
 
 ```bash
-# 1. Python side (SDK + receiver + explorer + CLI)
-pip install agent-causality
-# or, inside a uv project:
-uv add agent-causality
-
-# 2. JavaScript side (OpenCode capture plugin, telemetry only)
-opencode plugin add @psionic-labs/opencode-agent-causality
+python -m examples.customer_approval
 ```
 
-> **npm-only installers:** you still need the PyPI package. The Visual DAG
-> Explorer and the `causality-opencode-ingest` receiver ship **only** in
-> `agent-causality`, not in this npm package.
->
-> **PyPI-only installers:** you still need the npm package for live OpenCode
-> capture. `pip install agent-causality` alone cannot observe an OpenCode
-> session without the plugin.
-
-*Optional AI explanation extra.* Needed for LLM-grounded `explain` and
-*Generate AI analysis*. Requires `httpx` and `OPENROUTER_API_KEY`.
-
-```bash
-# pip consumer
-pip install "agent-causality[explain]"
-# uv project
-uv add "agent-causality[explain]"
-# source checkout
-uv sync --extra explain
-```
-
----
-
-## Try it in 30 seconds (no server, key, or network)
-
-```bash
-uv run python examples/customer_approval.py
-```
-
-It captures two agent results and a wrong approval, then explains the failure:
+From a source checkout, run `uv run python -m examples.customer_approval`.
+The example writes to `.causality/example.db` and opens it in a fresh CLI
+process. The replay uses local Python code and needs no API key.
 
 ```text
 Outcome: approved
-Diagnosis: The terminal event is marked 'failure' because the decision returned
-'approved' with customer_status='eligible' and risk_score=0.2.
 Evidence:
-- Minimal tested chain: customer_status + risk_score -> decision -> terminal failure
-- Canonical baselines were 'ineligible' and 0.8
-- Interaction between customer_status and risk_score: 1.0
-Limitations: the evidence does not establish why the upstream tools produced these values.
+- Minimal tested chain: customer_status + risk_score -> decision -> terminal failure (4 events).
+- Recorded inputs were customer_status='eligible' and risk_score=0.2; their canonical baselines are 'ineligible' and 0.8.
+- The structural slice contains 8 events; replay reduced it to the smaller tested subset above.
 ```
 
----
+The example marks the approval as a failure. Substituting either baseline
+changes the decision to `rejected`. That identifies inputs that matter to
+the recorded decision under the tested substitutions. Why the upstream tools
+returned those values remains open.
+[Example source](https://github.com/Psionic-labs/Agent-Causality/blob/main/examples/customer_approval.py)
 
-## Single-run capture: ingest → opencode → explorer
+For a second example, run `python -m examples.payment_approval --db .causality/payment-example.db`.
+It records a USD 2,500 payment approved above a USD 1,000 limit.
+Both approval examples accept `--db PATH`.
+[Payment example source](https://github.com/Psionic-labs/Agent-Causality/blob/main/examples/payment_approval.py)
 
-The minimal end-to-end loop. One isolated SQLite file per run keeps traces
-separate. The `.causality/single-run.db` path below is just an example. Any
-path works. Port `8797` avoids clashing with the default `8766` explorer.
+## Use the CLI
 
-**Terminal 1. Start the receiver.**
+Set global options before the subcommand. The CLI chooses a JSON fixture
+with `--fixture PATH`, then SQLite with `--db PATH`, then PostgreSQL with
+`DATABASE_URL`. With none of these set, it uses `.causality/events.db`.
+Run `causality --help` or `causality COMMAND --help` for argument help.
+
+From the source checkout, use the same customer fixture to try every
+subcommand without a database or model key.
+
+| Task | Command |
+| --- | --- |
+| List the agents in the JSON fixture | `uv run causality --fixture fixture/fixture.json agents` |
+| Find the recorded ancestors of a failure | `uv run causality --fixture fixture/fixture.json slice A4` |
+| Inspect the merge decision and its input evidence | `uv run causality --fixture fixture/fixture.json why A3` |
+| Rebuild agent B's state at logical sequence 4 | `uv run causality --fixture fixture/fixture.json reconstruct B 4` |
+| Trace a field through the recorded transformations | `uv run causality --fixture fixture/fixture.json provenance A3.output.approve` |
+| Substitute a value into a decision input | `uv run causality --fixture fixture/fixture.json replay dec_customer_approval_A3 customer_status=ineligible` |
+| Compute per-input attribution and pair interaction | `uv run causality --fixture fixture/fixture.json interaction dec_customer_approval_A3 --samples 5` |
+| Reduce the slice using a failure predicate and replay budget | `uv run causality --fixture fixture/fixture.json minimize A4 --budget 200` |
+| Print the offline evidence summary | `uv run causality --fixture fixture/fixture.json explain A4 --no-llm` |
+| Print the evidence JSON followed by the offline summary | `uv run causality --fixture fixture/fixture.json explain A4 --raw-evidence --no-llm` |
+
+The fixture replay changes the outcome from `failure` to `success`.
+The recorded inputs have an interaction score of `1.0` under this fixture's
+evaluator and baselines. `minimize` returns `B3, C3, A3, A4`.
+`agents` is available for the fixture backend.
+[CLI reference](https://github.com/Psionic-labs/Agent-Causality/blob/main/docs/reference.md)
+
+To analyze the SQLite run from the approval example, replace
+`FAILURE_EVENT_ID` with the ID printed by the example. Import the module so
+the new CLI process can register the evaluator. You can repeat
+`--load-module` for multiple modules.
 
 ```bash
-# PyPI install
-causality-opencode-ingest --db .causality/single-run.db
-# Source checkout
-uv run causality-opencode-ingest --db .causality/single-run.db
+causality --load-module examples.customer_approval --db .causality/example.db explain FAILURE_EVENT_ID --no-llm
 ```
 
-**Terminal 2. Run one instrumented agent task** (the plugin posts automatically).
+To minimize a SQLite decision's slice, open the database in the Explorer,
+select the merge decision, and copy its event ID. Pass that ID to
+`minimize`. The offline explanation above starts from the terminal event.
 
 ```bash
-opencode run "Run the existing tests before editing. Diagnose and fix the bug in discount.py so both tests pass. Do not modify the tests. Rerun the tests and summarize the change."
+causality --load-module examples.customer_approval --db .causality/example.db minimize DECISION_EVENT_ID
 ```
 
-*Optional: enable AI explanations for this project.*
+Use the decision event ID for `replay` and `interaction` on a database.
+The bundled fixture also accepts its decision contract ID.
+Register a side-effect-free evaluator. Replay calls it with recorded inputs
+and your substitutions. The engine rejects contracts marked as side-effecting.
+Exact interaction enumeration supports up to four ports.
+Bootstrap sign proportions describe the sampled results. A structural slice
+shows recorded dependencies. Use replay with a registered evaluator to
+measure the effect of a tested input substitution.
+
+## Tour the Explorer
+
+After installing the Python package, start the Visual DAG Explorer.
 
 ```bash
-uv add "agent-causality[explain]"
-# pip equivalent: pip install "agent-causality[explain]"
+causality-explorer
 ```
 
-**Terminal 3. Inspect the trace in the Visual DAG Explorer.**
+Open <http://127.0.0.1:8766>. The bundled trace shows a failing test, an edit,
+and a passing retry. To inspect the SQLite run with two branches, stop the
+demo server and start the Explorer with the database from the approval
+example. Use `--port` to start a second server and `--host` to set its bind
+address. The default bind address is `127.0.0.1`.
 
 ```bash
-# PyPI install
-causality-explorer --db .causality/single-run.db --port 8797
-# Source checkout
-uv run python -m explorer.server --db .causality/single-run.db --port 8797
+causality-explorer --db .causality/example.db
 ```
 
-Then open <http://127.0.0.1:8797>. Each `opencode run` appends to the same
-`--db` file. Use a fresh `--db` path per task to keep one trace per file.
-Any filename works.
+The header shows the dataset, event count, and edge count. The Explorer
+reads a snapshot when it starts. Restart it to load events written after
+startup. Use a desktop window for the graph.
 
----
+![The Explorer shows a dependency graph and event inspector for a reconstruction of the Replit incident](https://raw.githubusercontent.com/Psionic-labs/Agent-Causality/main/docs/media/explorer-night-desk.gif)
 
-## See it: Visual DAG Explorer
+### Switch views and inspect events
 
-Open a recorded run and click through it. No API key is required.
-The explorer ships inside the `agent-causality` wheel.
+| Feature | How to use it |
+| --- | --- |
+| Night desk and Daylight | Switch the color theme in the header. The browser remembers your choice. |
+| Graph | Select **Graph** to follow recorded dependencies. Scroll to zoom, drag to pan, and click **Reset view** to fit the graph. Click a node to select it. |
+| Timeline | Select **Timeline** to see events in order. Click a clip, drag the ruler, click the minimap, or press Left and Right while the timeline has focus. Graph and Timeline share the selected event. |
+| Filters | Pick a session or **All sessions**. Switch to **Key events** to hide context and model events. Use **All events** or toggle one event-type chip to adjust the view. The counter shows what is visible. |
+| Edges | Follow solid arrows for recorded parent links. Hover over a dashed arrow to see how many events the filter hides along that path. |
+| Event inspector | Select an event to see its type, sequence, time, and recorded command or result. Copy its event ID, follow a declared parent or observed child, or expand **Raw event**. |
+| Why did it fail? | Read the failure summary and select a step in the displayed path. Open **Full technical explanation** for the offline evidence. For a trace without a matching failure selector, the Explorer shows a target based on position. |
+
+<details>
+<summary>View screenshots of the Explorer controls</summary>
+
+**Color theme**
+
+![Night desk and Daylight controls](https://raw.githubusercontent.com/Psionic-labs/Agent-Causality/main/docs/screenshots/features/theme.png)
+
+**Graph and Timeline**
+
+![Graph, Timeline, and Reset view controls](https://raw.githubusercontent.com/Psionic-labs/Agent-Causality/main/docs/screenshots/features/views.png)
+
+![Daylight Timeline with event clips and a sequence ruler](https://raw.githubusercontent.com/Psionic-labs/Agent-Causality/main/docs/screenshots/features/timeline.png)
+
+**Session and event filters**
+
+![Session selector, presentation filter, event-type chips, and visible event count](https://raw.githubusercontent.com/Psionic-labs/Agent-Causality/main/docs/screenshots/features/filters.png)
+
+**Recorded edges and filter gaps**
+
+![Graph with solid parent links and dashed paths through hidden events](https://raw.githubusercontent.com/Psionic-labs/Agent-Causality/main/docs/screenshots/features/arrows.png)
+
+![Tooltip showing how many events a filter hides along a path](https://raw.githubusercontent.com/Psionic-labs/Agent-Causality/main/docs/screenshots/features/gaps.png)
+
+**Event inspector and failure summary**
+
+![Selected tool result in the inspector](https://raw.githubusercontent.com/Psionic-labs/Agent-Causality/main/docs/screenshots/features/inspector.png)
+
+![Why did it fail, with the technical explanation and AI analysis controls](https://raw.githubusercontent.com/Psionic-labs/Agent-Causality/main/docs/screenshots/features/why.png)
+
+</details>
+
+### Open each analysis tab
+
+| Tab | What to try |
+| --- | --- |
+| Causal chain | Start with the bundled trace. Click a row in the failure's ordered dependency slice to open its event. The chain shows up to 80 events. |
+| Provenance | Open the Replit example and follow the recorded file paths and resource chains. Click a chain event to inspect it. Provenance grades and expected edges appear when the capture or benchmark supplies them. |
+| Interaction | Open the approval database and select the decision where the two tool branches converge. Open **Benchmark scoring** when evaluating a trace with ground truth. The Explorer shows branch ancestry from the graph. The CLI measures decision interaction through replay. |
+| Evidence | Inspect the ordered tool calls and results in the failure slice. Click a row to open its event, or expand **Backend evidence summary**. |
+| Metrics | Compare dataset events, slice events, and counts by event type. Open **Benchmark scoring** to inspect the available diagnosis dimensions for a trace with ground truth. |
+
+<details>
+<summary>View all five analysis tabs</summary>
+
+**Causal chain**
+
+![The bundled retry trace's two recorded events in the Causal chain tab](docs/screenshots/features/causal-chain.png)
+
+**Provenance**
+
+![Resource chain with recorded reads and writes in the Replit reconstruction](docs/screenshots/features/provenance.png)
+
+**Interaction**
+
+![Approval decision with two recorded parents in the Interaction tab](docs/screenshots/features/interaction.png)
+
+**Evidence**
+
+![Tool calls and results in the Evidence tab](https://raw.githubusercontent.com/Psionic-labs/Agent-Causality/main/docs/screenshots/features/evidence.png)
+
+**Metrics**
+
+![Dataset, slice, and event-type counts in the Metrics tab](https://raw.githubusercontent.com/Psionic-labs/Agent-Causality/main/docs/screenshots/features/metrics.png)
+
+</details>
+
+Select **Generate AI analysis** to request a model interpretation of the
+evidence. See [Generate an OpenRouter explanation](#generate-an-openrouter-explanation)
+for installation and credentials. A live capture can have structural
+evidence while benchmark-only results are unavailable.
+[Explorer terminology](https://github.com/Psionic-labs/Agent-Causality/blob/main/docs/explorer.md)
+
+### Read the Explorer HTTP API
+
+The API serves the same startup snapshot as the read-only Explorer.
+Run `curl http://127.0.0.1:8766/api/overview` to get the graph and event IDs.
+
+| GET route | Response |
+| --- | --- |
+| `/api/overview` | Dataset, nodes, edges, and selected failure target |
+| `/api/failure` | Failure target and how the Explorer resolved it |
+| `/api/event?id=EVENT_ID` | Event record, parents, and children |
+| `/api/diagnosis` | Available diagnosis scores and capability limits |
+| `/api/evidence` | Evidence package and offline summary |
+| `/api/ai-diagnosis` | On-demand model interpretation when OpenRouter is configured |
+
+## Capture an OpenCode session
+
+Use OpenCode 1.19.0, the version used for the live benchmark. The capture
+plugin uses the OpenCode V1 API. Connect a model provider in OpenCode with
+`/connect` and select a model with `/models`, or pass
+`--model PROVIDER/MODEL` to `opencode run`.
+[OpenCode V1 provider setup](https://opencode.ai/v1/docs/providers/)
 
 ```bash
 pip install agent-causality
-causality-explorer
-causality-explorer --db .causality/opencode.db --port 8766
 ```
 
-From a source checkout, use `uv run python -m explorer.server` with the same `--db` and `--port`.
-Open <http://127.0.0.1:8766>. With no `--db`, you get the bundled demo: a failing test, the edit, and the passing retry.
+Add the npm package to the `plugin` array in your project's `opencode.json`.
+Keep any existing entries. OpenCode installs the npm package on startup.
+[OpenCode V1 plugin configuration](https://opencode.ai/v1/docs/plugins/#from-npm)
 
-The screen below shows a different run,
-[`examples/replit_incident.py`](https://github.com/Psionic-labs/Agent-Causality/blob/main/examples/replit_incident.py).
-It contains a freeze notice, a production delete, made-up rows, and a false
-claim that rollback was impossible.
-The longer write-up is [the Replit case study](https://github.com/Psionic-labs/Agent-Causality/blob/main/docs/case-study-replit.md).
-
-![The whole explorer: night desk, the causal graph, the event inspector, and the tabs](https://github.com/Psionic-labs/Agent-Causality/raw/main/docs/media/explorer-night-desk.gif)
-
-This is the debugger. The sentence at the top says why the run failed. The graph is the events and the arrows between them. The panel on the right is the event you have open. The tabs along the bottom are the lists and the counts. A short recording of the same screen is in the [gif](https://github.com/Psionic-labs/Agent-Causality/raw/main/docs/media/explorer-night-desk.gif) and the [WebM](https://github.com/Psionic-labs/Agent-Causality/raw/main/docs/media/explorer-night-desk.webm).
-
-The words on the screen that have a special meaning are collected in [Explorer terms](https://github.com/Psionic-labs/Agent-Causality/blob/main/docs/explorer.md). That page also lists what this screen does not claim, and what is not built yet.
-
-The rest of this section is one piece of that screen at a time.
-
-### Choose night or day
-
-![Night desk and Daylight switch](https://github.com/Psionic-labs/Agent-Causality/raw/main/docs/screenshots/features/theme.png)
-
-**Night desk** is the dark screen you get first. **Daylight** is the light screen. The browser keeps the one you picked.
-
-### Read the failure in one sentence
-
-![The why sentence and the line that says no answer key was found](https://github.com/Psionic-labs/Agent-Causality/raw/main/docs/screenshots/features/why.png)
-
-The first line answers "why did it fail?" in ordinary language. The smaller line on the right says when the file has no answer key. In that case the last event is a position, not a proven cause. **Full technical explanation** opens the stored write-up. **Generate AI analysis** asks a model for a reading and labels that reading as not evidence. It needs the `explain` extra and `OPENROUTER_API_KEY`.
-
-### Switch between the graph and the timeline
-
-![Graph and Timeline buttons, with Reset view](https://github.com/Psionic-labs/Agent-Causality/raw/main/docs/screenshots/features/views.png)
-
-**Graph** and **Timeline** show the same events. Clicking one event selects it in both. Scroll to zoom, drag to pan, and the arrow keys step along the timeline. **Reset view** fits the drawing on the screen again.
-
-### Hide the noise
-
-![Session, Key events, and event-type filter buttons](https://github.com/Psionic-labs/Agent-Causality/raw/main/docs/screenshots/features/filters.png)
-
-Each button is a filter. The session button limits the screen to one run. **Key events** hides the noisy status updates, here 12 of them. **All events** brings those updates back. Click a type such as `tool_call` to hide just that type. The count on the right says how many are still showing.
-
-### Follow the arrows
-
-![The graph chain: solid arrows between recorded steps, dashed arrows where events are hidden](https://github.com/Psionic-labs/Agent-Causality/raw/main/docs/screenshots/features/arrows.png)
-
-A square is one event. A solid arrow means the capture recorded that this event led to the next one. A dashed arrow means you hid the events in between. On this run, **Key events** hid 12 status updates, so those stretches are dashed. The dash is a gap in the picture, not a new cause. Hover a dash to see how many events it stands for. The key under the graph names each mark.
-
-### Open one event
-
-![The event inspector for the write_sql result](https://github.com/Psionic-labs/Agent-Causality/raw/main/docs/screenshots/features/inspector.png)
-
-The panel on the right is the event you clicked. It names the type, the sequence number, the time, and the command or result when one was recorded. Copy the id if you need it in the CLI. The explorer never writes back to the file.
-
-### Lay the run out in order
-
-![Daylight timeline with black event boxes](https://github.com/Psionic-labs/Agent-Causality/raw/main/docs/screenshots/features/timeline.png)
-
-The timeline is the same run, left to right, in the order things happened. In Daylight the boxes are black and the words are white. The marker shows the selected event. `run_finish` stays an outline, so the end of the run is easy to spot. Drag the number line, or press the arrow keys, to move the selection.
-
-### Count the capture, then read the tools
-
-![The Metrics tab with the event counts](https://github.com/Psionic-labs/Agent-Causality/raw/main/docs/screenshots/features/metrics.png)
-
-**Metrics** counts what was recorded. It is not a score of who was at fault. Scoring against an answer key stays folded away, because many live runs have no answer key.
-
-![The Evidence tab listing tool calls in order](https://github.com/Psionic-labs/Agent-Causality/raw/main/docs/screenshots/features/evidence.png)
-
-**Evidence** lists each tool call and its result, in order. Click a row and that event opens in the inspector. **Provenance** lists files named in the capture. **Interaction** lists places where the run split or joined, and says so when the run is a straight line. **Causal chain** lists the events the failure depends on, up to 80 rows.
-
-The acceptance steps are in [TEST.md §29](https://github.com/Psionic-labs/Agent-Causality/blob/main/TEST.md).
-
----
-
-## Use it with your agents
-
-```python
-import causality
-
-causality.init(".causality/events.db")
-
-@causality.agent(role="risk_checker")
-def check_risk(customer): ...
-
-@causality.merge_decision(...)
-def approve(customer_status, risk_score): ...
+```json
+{
+  "plugin": ["@psionic-labs/opencode-agent-causality"]
+}
 ```
 
-See
-[`examples/customer_approval.py`](https://github.com/Psionic-labs/Agent-Causality/blob/main/examples/customer_approval.py)
-for a complete runnable example.
-
----
-
-## Works with OpenCode
-
-Capture live coding-agent sessions. Telemetry is fail-open, so it never
-interrupts your agent. **Requires both packages** (receiver from PyPI,
-plugin from npm).
+Start the receiver in one terminal. In another terminal, run OpenCode from
+the project you want to capture. Then open the same database in the Explorer.
 
 ```bash
-# Terminal 1: receiver (PyPI install; source checkout: uv run causality-opencode-ingest ...)
+# Terminal 1
 causality-opencode-ingest --db .causality/opencode.db
-# Terminal 2: agent (plugin posts automatically)
-opencode run "Read RESEARCH.md, implement sort_items in task.py as recommended, run the test script."
-# Terminal 3: Visual DAG
+
+# Terminal 2, from the project you want to capture
+opencode run "Run git status --short and summarize the result. Do not edit any files."
+
+# Terminal 3, from the same directory as terminal 1
 causality-explorer --db .causality/opencode.db
 ```
 
-Install `agent-causality` from PyPI. Add the OpenCode plugin from npm with
-`opencode plugin add @psionic-labs/opencode-agent-causality`. Start the
-receiver, run OpenCode, then launch `causality-explorer` and inspect the
-recorded trace. No repository clone is needed.
+The receiver listens on `127.0.0.1:8765` by default. Open the Explorer at
+<http://127.0.0.1:8766>. Reusing the database appends runs. Choose a fresh path
+when you want one run per file. When developing the local plugin from source,
+run `uv run python scripts/sync-opencode-plugin.py` from the checkout and
+start OpenCode there. Use one plugin installation per project.
 
-> A representative committed result (`stale_research`, OpenCode `1.19.0`)
-> reads `completed (exit 0), 331 events, capture coverage 1.0, diagnosis scored`
-> (see `benchmark/results/opencode/opencode.md`). No video artifact ships
-> with this release.
-> [Setup guide →](https://psionic-labs.github.io/Agent-Causality/opencode.html)
+The plugin forwards the event stream and explicit tool, permission, command,
+and chat hooks. The receiver links tool calls to results by call ID, keeps
+declared parents, and tracks recognized file reads after writes.
+Unlinked events can still appear in the timeline.
+[OpenCode integration guide](https://github.com/Psionic-labs/Agent-Causality/blob/main/docs/opencode.md)
 
-### What the plugin captures
+### Configure and troubleshoot OpenCode capture
 
-The npm plugin forwards OpenCode's global event stream plus explicit hooks
-(`tool.execute.before/after`, `permission.ask`, `command.execute.before`,
-`chat.message`, `chat.params`). The Python receiver maps these onto canonical
-events, registers file writes with Resource-Version machinery, and redacts
-secrets before SQLite persistence. It is telemetry capture only. The
-Explorer and CLI live in the PyPI distribution.
+Use `--db`, `--host`, and `--port` on `causality-opencode-ingest` to configure
+the receiver. If you change its address, set the full URL in the terminal
+where you launch OpenCode.
 
----
+| Plugin environment variable | Default | Behavior |
+| --- | --- | --- |
+| `CAUSALITY_OPENCODE_INGEST_URL` | `http://127.0.0.1:8765/v1/opencode/events` | Where the plugin posts events |
+| `CAUSALITY_OPENCODE_INGEST_TIMEOUT_MS` | `5000` | Timeout per request in milliseconds |
+| `CAUSALITY_OPENCODE_BATCH_MAX` | `25` | Maximum envelopes per POST |
+| `CAUSALITY_OPENCODE_LOG_TELEMETRY_FAILURES` | Unset | Set to `1` or `true` to see delivery warnings |
+| `CAUSALITY_OPENCODE_INGEST_TOKEN` | Unset | Sends a Bearer header to a receiver or proxy that uses it. The bundled receiver is a local, unauthenticated service. |
 
-## Works with LangGraph
+If a run is missing, check the ingest URL, confirm you opened the same SQLite
+file, and enable delivery warnings. The plugin retries a batch up to three
+attempts and buffers up to 256 events. Capture may drop events while OpenCode
+continues its work. The receiver redacts recognized secrets before storage.
 
-`CausalityCallbackHandler` is a LangChain callback handler. Point your
-graph's `config` at it and every node, tool, and LLM run lands in the
-causal graph. Capture is fail-open. `parent_run_id` containment becomes
-explicit causal edges, and unknown parents are dropped rather than invented.
+`POST /v1/opencode/events` accepts one telemetry envelope or an array. A
+`202` response reports `received`, `normalized`, `persisted`, `rejected`,
+and `unpersisted`. `accepted` is an alias for `persisted`. Check these counts
+to confirm that data reached SQLite. Invalid JSON returns `400`.
+
+## Capture a LangGraph run
+
+In an existing LangGraph app, install `agent-causality[langgraph]`. Add the
+callback handler to the invocation of your compiled graph.
 
 ```python
 from adapters.langgraph import CausalityCallbackHandler
@@ -337,81 +345,329 @@ from storage.sqlite import SQLiteEventStore
 
 store = SQLiteEventStore(".causality/langgraph.db")
 handler = CausalityCallbackHandler(store)
-
-app.invoke(inputs, config=handler.config())
+try:
+    result = app.invoke(inputs, config=handler.config())
+finally:
+    store.close()
 ```
 
-For a worked example, [`examples/replit_incident.py`](https://github.com/Psionic-labs/Agent-Causality/blob/main/examples/replit_incident.py)
-replays the documented July 2025 Replit incident as 22 causally-validated
-events. The incident includes a violated freeze, deleted production rows,
-fabricated data, and a false rollback claim. See
-[the Replit case study](https://github.com/Psionic-labs/Agent-Causality/blob/main/docs/case-study-replit.md)
-for the longer write-up.
-[Adapter guide →](https://psionic-labs.github.io/Agent-Causality/langgraph.html)
+Open the capture with `causality-explorer --db .causality/langgraph.db`.
+The handler captures chain and node starts and finishes, tool calls and
+results, model and retriever callbacks, and errors. It links observed
+callbacks and recognized file reads after writes. Capture is best effort
+and redacts recognized secrets. Check `handler.errors` for capture errors
+and `handler.resources()` for tracked resource versions.
 
----
+Set `run_id` or `agent_prefix` when creating the handler to label your capture.
+Pass a `ResourceRegistry` or `PayloadRedactor` to customize resource tracking
+or redaction. Use `handler.reset()` to clear in-memory run bookkeeping.
+[LangGraph integration guide](https://github.com/Psionic-labs/Agent-Causality/blob/main/docs/langgraph.md)
 
-## Benchmarks
+To try LangGraph capture without your own app, run the local reconstruction
+of the Replit incident. It uses scripted tools. The example reported
+22 events and zero graph validation violations on a fresh database.
+The `--append` flag preserves any existing demo captures.
 
-Offline, provider-neutral suite (`uv run causality-benchmark ...`) plus a
-real OpenCode coding-agent benchmark. Full results in
-[`docs/benchmarks.md`](https://github.com/Psionic-labs/Agent-Causality/blob/main/docs/benchmarks.md)
-and `benchmark/results/`.
+```bash
+python -m pip install "agent-causality[langgraph]" langgraph
+python -m examples.replit_incident --append
+causality-explorer --db .causality/replit-incident.db
+```
 
-- Five deterministic scenarios: **5/5 pass**.
-- Experiment 2 (shared-state recovery): **100/100**.
-- Experiment 3 (semantic-port vs raw deletion): **20/20** semantic-port
-  successes; raw-deletion failure rate met target.
-- Experiment 1 (offline): passes; external Fastino run is
-  provider-blocked and deferred (no structured-output capability).
-- Real OpenCode benchmark (5 runs across 5 tasks, OpenCode `1.19.0`): capture
-  micro/macro-average `1.0`; cause recall mean `0.3` (structural-slice
-  ancestry under explicit-evidence edges only); joint ancestry `0.0`.
-  Genuine causal interaction is unsupported from live traces.
+In the Explorer, open **Provenance** and follow the file writes and subsequent
+verification reads in the reconstruction.
+[Replit case study](https://github.com/Psionic-labs/Agent-Causality/blob/main/docs/case-study-replit.md)
 
-*Terminology matters here. Live-trace branch results are reported as
-`joint ancestry`, not causal interaction. Minimal slices are a
-`required-cause preservation proxy`, not causal minimality.*
+## Instrument your own Python agents
 
----
+Save this example as `approval_flow.py`. Run `python approval_flow.py`.
+The decorators capture both tools, register a decision evaluator, and
+persist the decision's inputs and baselines. The terminal event marks the
+unexpected approval and declares the decision as its parent.
 
-## Research paper
+```python
+import causality
+from sdk.events import record_event
 
-[Agent-Causality: Declared Dependency Tracing and Counterfactual Sensitivity Analysis for Multi-Agent Systems](https://github.com/Psionic-labs/Agent-Causality/blob/main/research_paper/agentic_causality_paper.pdf), by Vasant Kumar Mogia, Psionics. The file is [`research_paper/agentic_causality_paper.pdf`](https://github.com/Psionic-labs/Agent-Causality/blob/main/research_paper/agentic_causality_paper.pdf). Source is [`research_paper/main.tex`](https://github.com/Psionic-labs/Agent-Causality/blob/main/research_paper/main.tex).
+runtime = causality.init(".causality/custom-approval.db")
 
-The paper describes declared parent links, structural slices, provenance grades, decision contracts, and counterfactual replay of registered merge decisions.
 
-Each name links to the PDF page where that section starts.
+@runtime.agent(role="eligibility")
+def check_eligibility():
+    return "eligible"
 
-1. [Introduction](https://github.com/Psionic-labs/Agent-Causality/blob/main/research_paper/agentic_causality_paper.pdf#page=1)
-2. [The problem](https://github.com/Psionic-labs/Agent-Causality/blob/main/research_paper/agentic_causality_paper.pdf#page=2)
-3. [The core idea](https://github.com/Psionic-labs/Agent-Causality/blob/main/research_paper/agentic_causality_paper.pdf#page=2)
-4. [How the system works](https://github.com/Psionic-labs/Agent-Causality/blob/main/research_paper/agentic_causality_paper.pdf#page=3)
-5. [Fixture walkthrough: customer approval](https://github.com/Psionic-labs/Agent-Causality/blob/main/research_paper/agentic_causality_paper.pdf#page=5)
-6. [What the tool supports on its own](https://github.com/Psionic-labs/Agent-Causality/blob/main/research_paper/agentic_causality_paper.pdf#page=6)
-7. [Combinations with other tools](https://github.com/Psionic-labs/Agent-Causality/blob/main/research_paper/agentic_causality_paper.pdf#page=6)
-8. [Case study: a documented agent incident](https://github.com/Psionic-labs/Agent-Causality/blob/main/research_paper/agentic_causality_paper.pdf#page=8)
-9. [Evaluation](https://github.com/Psionic-labs/Agent-Causality/blob/main/research_paper/agentic_causality_paper.pdf#page=8)
-10. [Limitations and future work](https://github.com/Psionic-labs/Agent-Causality/blob/main/research_paper/agentic_causality_paper.pdf#page=10)
-11. [Related work](https://github.com/Psionic-labs/Agent-Causality/blob/main/research_paper/agentic_causality_paper.pdf#page=11)
-12. [Conclusion](https://github.com/Psionic-labs/Agent-Causality/blob/main/research_paper/agentic_causality_paper.pdf#page=11)
 
----
+@runtime.agent(role="risk")
+def check_risk():
+    return 0.2
 
-## Documentation
 
-| Topic | Link |
+@runtime.merge_decision(
+    ports=["status", "risk"],
+    baselines={"status": "ineligible", "risk": 0.8},
+    decision_type="approval_flow.approve",
+)
+def approve(status, risk):
+    return "approved" if status == "eligible" and risk < 0.5 else "rejected"
+
+
+if __name__ == "__main__":
+    try:
+        outcome = approve(check_eligibility(), check_risk())
+        decision = runtime.log.events()[-1]
+        failure, _ = record_event(
+            agent_id=runtime.agent_id,
+            clock=runtime.clock,
+            log=runtime.log,
+            run_id=runtime.run_id,
+            event_type="agent_finish",
+            payload={"status": "failure", "final_answer": outcome},
+            causal_parent_ids=[decision.id],
+            causal_parent_seqs=[decision.logical_seq],
+        )
+        print("Decision event:", decision.id)
+        print("Failure event:", failure.id)
+    finally:
+        runtime.log.close()
+```
+
+In the same directory, replace `DECISION_EVENT_ID` and `FAILURE_EVENT_ID`
+with the IDs the script printed. Keep the current directory on Python's
+import path by starting the CLI as a module.
+
+```bash
+python -m cli.main --db .causality/custom-approval.db --load-module approval_flow replay DECISION_EVENT_ID status=ineligible
+python -m cli.main --db .causality/custom-approval.db --load-module approval_flow explain FAILURE_EVENT_ID --no-llm
+causality-explorer --db .causality/custom-approval.db
+```
+
+Use `causality.init()` for the default SQLite path `.causality/events.db`,
+or set `CAUSALITY_DB_PATH` before initialization. The module-level
+`@causality.agent` and `@causality.merge_decision` use the active runtime.
+The decorators associate merge inputs with recent tool results of the same
+value in the same run. Use explicit sources when equal values can come
+from different tools.
+
+### Record explicit dependencies, state, and provenance
+
+Use the lower-level Python API when your application owns the run graph or
+needs a field-level source chain.
+
+| Feature | Python entry point and usage |
 | --- | --- |
-| Getting started | [GETTING_STARTED.md](https://github.com/Psionic-labs/Agent-Causality/blob/main/GETTING_STARTED.md) |
-| OpenCode integration | [OpenCode guide](https://psionic-labs.github.io/Agent-Causality/opencode.html) |
-| LangGraph integration | [LangGraph guide](https://psionic-labs.github.io/Agent-Causality/langgraph.html) |
-| Replit incident case study | [docs/case-study-replit.md](https://github.com/Psionic-labs/Agent-Causality/blob/main/docs/case-study-replit.md) |
-| Explorer terms, limits, and later work | [docs/explorer.md](https://github.com/Psionic-labs/Agent-Causality/blob/main/docs/explorer.md) |
-| CLI and Python reference | [docs/reference.md](https://github.com/Psionic-labs/Agent-Causality/blob/main/docs/reference.md) |
-| Benchmarks and results | [docs/benchmarks.md](https://github.com/Psionic-labs/Agent-Causality/blob/main/docs/benchmarks.md) |
-| Scope and limits | [docs/reference.md](https://github.com/Psionic-labs/Agent-Causality/blob/main/docs/reference.md) |
-| Research paper | [`research_paper/agentic_causality_paper.pdf`](https://github.com/Psionic-labs/Agent-Causality/blob/main/research_paper/agentic_causality_paper.pdf) |
-| Research background | [docs/thesis.md](https://github.com/Psionic-labs/Agent-Causality/blob/main/docs/thesis.md), [docs/research-memo.md](https://github.com/Psionic-labs/Agent-Causality/blob/main/docs/research-memo.md) |
-| Contributing and tests | [TEST.md](https://github.com/Psionic-labs/Agent-Causality/blob/main/TEST.md), [CONTRIBUTING.md](https://github.com/Psionic-labs/Agent-Causality/blob/main/CONTRIBUTING.md) |
-| Licensing and commercial use | [LICENSING.md](https://github.com/Psionic-labs/Agent-Causality/blob/main/LICENSING.md) |
-| Release notes | [CHANGELOG.md](https://github.com/Psionic-labs/Agent-Causality/blob/main/CHANGELOG.md) |
+| Event capture and logical order | Use `sdk.events.AgentClock` and `sdk.events.record_event` with parent IDs and their logical sequences, as in the example above. Pass a stable `idempotency_key` for retries. Use `InMemoryEventLog` for local tests or `SQLiteEventStore` to reopen a log. [Event API](https://github.com/Psionic-labs/Agent-Causality/blob/main/sdk/events.py) |
+| Agent lifecycle | Call `sdk.lifecycle.spawn_agent` with a child ID or stable idempotency key. Use the returned child clock for its events and the recorded spawn event as a parent where it applies. [Lifecycle API](https://github.com/Psionic-labs/Agent-Causality/blob/main/sdk/lifecycle.py) |
+| Tool capture | Wrap a function with `sdk.tools.capture_tool`. Provide the agent ID, clock, and event log. Supply an invocation ID for retries and `field_sources` with a provenance recorder to link fields. [Tool capture API](https://github.com/Psionic-labs/Agent-Causality/blob/main/sdk/tools.py) |
+| Model capture | Wrap an Anthropic-style client with `sdk.client.CapturedClient` and call `client.messages.create(...)`. Pass `stream=True` and iterate the returned stream to capture streamed responses. Supply an existing client or install `anthropic` and pass an API key. [Model capture API](https://github.com/Psionic-labs/Agent-Causality/blob/main/sdk/client.py) |
+| Shared memory and resource versions | Share a `sdk.memory.ResourceRegistry` and backing dictionary between `CapturedMemory` instances. Give `set`, `get`, and `delete` a stable resource URI, such as `mem://shared/status`, to record read-after-write dependencies. [Memory API](https://github.com/Psionic-labs/Agent-Causality/blob/main/sdk/memory.py) |
+| Field provenance | For tool, model, or memory outputs, use the corresponding `core.provenance.record_*_provenance` helper to record known source fields. Query the resulting chain with `causality provenance`. [Provenance API](https://github.com/Psionic-labs/Agent-Causality/blob/main/core/provenance.py) |
+| Explicit decision contracts | Create `core.decision.DecisionPort` objects with source event IDs, field paths, recorded values, and baselines. Register the evaluator with `register_decision_evaluator` and store the contract in the decision event. [Decision API](https://github.com/Psionic-labs/Agent-Causality/blob/main/core/decision.py) |
+| Graph validation and state snapshots | Call `core.validator.GraphValidator(log).validate_run(run_id)` to check the run. Use `core.snapshots.SnapshotManager` and `core.reducer.reconstruct` for checkpointed state reconstruction. [Snapshot API](https://github.com/Psionic-labs/Agent-Causality/blob/main/core/snapshots.py) |
+| Capture privacy and failure handling | Pass `sdk.privacy.PayloadRedactor(extra_keys={...})` to `record_event` for top-level payload redaction. Wrap the log with `make_fail_open_append` if your application should continue after a storage failure. Check the returned storage status. [Privacy API](https://github.com/Psionic-labs/Agent-Causality/blob/main/sdk/privacy.py) |
+
+## Generate an OpenRouter explanation
+
+Install the explanation extra. Set `OPENROUTER_API_KEY` in the process
+environment or in a local `.env` file. The CLI and Explorer read `.env`
+at startup. Values already set in the environment take precedence.
+
+```bash
+python -m pip install "agent-causality[explain]"
+```
+
+```dotenv
+OPENROUTER_API_KEY=your-key
+OPENROUTER_MODEL=your-provider/your-model
+```
+
+`OPENROUTER_MODEL` is optional. Use `explain --model MODEL` for a one-off
+override, or `explain --api-key KEY` to supply the key explicitly.
+Keep `.env` outside version control.
+
+```bash
+causality --db .causality/example.db --load-module examples.customer_approval explain FAILURE_EVENT_ID
+```
+
+For the browser, restart the Explorer with the key set and select
+**Generate AI analysis**. This sends the evidence package to OpenRouter.
+The UI labels the result as model interpretation. The offline evidence is
+available through **Full technical explanation** or `explain --no-llm`.
+The CLI falls back to the offline summary if the model call fails or the
+answer fails the explanation format check.
+
+## Use PostgreSQL
+
+Use the PostgreSQL extra to store event graphs from the lower-level SDK
+or query an existing PostgreSQL capture with the CLI.
+
+```bash
+python -m pip install "agent-causality[postgres]"
+```
+
+Set `DATABASE_URL` in the shell that will run your application and the CLI.
+For CLI use, you can also set it in a local `.env` file.
+
+```dotenv
+DATABASE_URL=postgresql://user:password@host/database?sslmode=require
+```
+
+Run this script against a new database you control. It initializes the schema,
+registers a run and root agent, and records one event. Use a role with
+permission to create the schema and enable `pgcrypto`.
+
+```python
+import os
+from uuid import uuid4
+
+from sdk.events import AgentClock, record_event
+from sdk.lifecycle import AgentRecord
+from storage._psycopg import load_psycopg
+from storage.postgres import PostgresEventStore
+
+dsn = os.environ["DATABASE_URL"]
+run_id = str(uuid4())
+agent_id = str(uuid4())
+
+with load_psycopg().connect(dsn) as connection:
+    store = PostgresEventStore(connection, lock_dsn=dsn)
+    store.create_schema()
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO runs (id, name) VALUES (%s, %s)",
+            (run_id, "readme-demo"),
+        )
+    connection.commit()
+    store.create_agent(AgentRecord(id=agent_id, run_id=run_id, role="planner"))
+    event, _ = record_event(
+        agent_id=agent_id,
+        clock=AgentClock(),
+        log=store,
+        run_id=run_id,
+        event_type="run_start",
+        payload={"name": "readme-demo"},
+    )
+    print(event.id)
+```
+
+Run `causality slice EVENT_ID` with the printed ID and leave the backend
+selectors unset to read from PostgreSQL. Use the same CLI commands for
+reconstruction and provenance. `causality.init`, the Explorer, and the
+OpenCode receiver use SQLite. To verify PostgreSQL from source, set
+`DATABASE_URL` to a dedicated test database. The integration tests create
+schema objects and test rows.
+[PostgreSQL integration examples](https://github.com/Psionic-labs/Agent-Causality/blob/main/tests/test_postgres_integration.py)
+
+```bash
+uv sync --extra postgres
+uv run --env-file .env pytest tests/test_postgres_integration.py tests/test_phase2.py -m integration -q
+```
+
+## Run the benchmarks
+
+| Evaluation | Result |
+| --- | --- |
+| Five deterministic scenarios with known dependencies and decision inputs | 5 of 5 passed. All matched the expected structural slice, replay-reduced slice, provenance, and interaction. [Scenario results](https://github.com/Psionic-labs/Agent-Causality/blob/main/benchmark/results/scenarios.md) |
+| Five coding sessions on OpenCode 1.19.0, one per task | All five met the benchmark's minimum event counts for the scored classes. Mean cause recall in the recorded dependency slice was 0.30 across five runs. Joint ancestry scored 0.00 across the two applicable runs. [OpenCode results](https://github.com/Psionic-labs/Agent-Causality/blob/main/benchmark/results/opencode/opencode.md) |
+
+The OpenCode capture score counts events against per-class thresholds. Cause
+recall measures how many annotated causes appear in the recorded dependency
+slice. Joint ancestry tests whether both annotated branches appear upstream
+of the failure. The live benchmark measures recorded ancestry. It leaves
+counterfactual interaction unscored.
+[Benchmark methodology and other results](https://github.com/Psionic-labs/Agent-Causality/blob/main/docs/benchmarks.md)
+
+Run these from the source checkout. The local output folder keeps reruns
+separate from the committed JSON and Markdown reports.
+
+```bash
+uv run causality-benchmark scenarios --results-dir .causality/readme-benchmark
+uv run causality-benchmark failure-injection --results-dir .causality/readme-benchmark
+uv run causality-benchmark experiment1 --repetitions 3 --results-dir .causality/readme-benchmark
+uv run causality-benchmark experiment2 --dependencies 100 --results-dir .causality/readme-benchmark
+uv run causality-benchmark experiment3 --results-dir .causality/readme-benchmark
+uv run causality-benchmark baseline --results-dir .causality/readme-benchmark
+```
+
+| Mode | What it evaluates |
+| --- | --- |
+| `scenarios` or `offline` | Five deterministic graphs with known dependencies and decision behavior. |
+| `failure-injection` | Three traces with injected errors and known ground truth. |
+| `experiment1` | Two-input replay against four direct input combinations. The deterministic committed run reports 12 true positives and 12 true negatives. |
+| `experiment2` | Recovery of shared-state dependencies. The committed run recovered 100 out of 100. |
+| `experiment3` | Semantic input substitution and raw deletion across 20 parser, schema, and decision cases. The committed report records 20 successful semantic substitutions and 70% failure under raw deletion. |
+| `baseline` | Comparison status and capability coverage for the external baseline. |
+| `all` | All offline suites with the default provider. |
+| `opencode` | Live coding-agent sessions scored against known task expectations. |
+
+For a live benchmark, use OpenCode V1 and an available provider model.
+Export provider credentials in the launching shell or configure the
+provider in OpenCode. Replace `PROVIDER/MODEL` with your model ID.
+
+```bash
+uv run causality-benchmark opencode --task failed_test_retry --model PROVIDER/MODEL --timeout 300 --output-dir .causality/readme-opencode
+```
+
+Omit `--task` to run all five tasks or repeat it to select several.
+Use `--runs` for repetitions, `--opencode-bin` for a specific binary, or
+`--ingest-url` for an existing receiver. Open a resulting
+`runs/RUN_ID/trace.db` in the Explorer. `opencode.json` records its path
+and the run metadata.
+
+Experiment 1 also accepts `--provider fastino`. Set `FASTINO_API_KEY`
+and `FASTINO_MODEL` in your shell for a model with structured output.
+The external run in the committed report is provider-blocked. Use
+`--dry-run` to inspect the request plan before making provider calls.
+
+```bash
+uv run causality-benchmark experiment1 --provider fastino --dry-run --repetitions 1 --max-requests 8 --results-dir .causality/readme-fastino --cache .causality/readme-fastino/model-cache.jsonl
+```
+
+[Benchmark commands and methodology](https://github.com/Psionic-labs/Agent-Causality/blob/main/benchmark/README.md)
+
+## Develop and verify the checkout
+
+For development, use Node.js 20 or later and install the Python and
+Node dependencies from the repository root. Install Chromium for Explorer
+browser tests.
+
+```bash
+uv sync
+npm ci --prefix frontend
+npm ci --prefix packages/opencode-agent-causality
+npx --prefix frontend playwright install chromium
+uv run pre-commit install
+```
+
+Run the quick verifier during development and the full verifier before
+submitting a change. The full run builds the frontend and checks the
+Explorer through its API and Playwright. Logs are in
+`tools/verify/artifacts/`.
+
+```bash
+uv run python tools/verify/verify.py --quick
+uv run python tools/verify/verify.py
+```
+
+After changing the Explorer frontend, rebuild and sync its packaged files.
+After changing the OpenCode plugin source, regenerate the local plugin copy.
+
+```bash
+npm run build --prefix frontend
+uv run python scripts/sync-explorer-static.py
+uv run python scripts/sync-opencode-plugin.py
+```
+
+Use `npm run dev --prefix frontend` for the frontend development server.
+For full API-backed testing, start `causality-explorer` and use the bundled
+frontend at port 8766. [Contributing guide](https://github.com/Psionic-labs/Agent-Causality/blob/main/CONTRIBUTING.md)
+
+## Further reading
+
+- [Research paper](https://github.com/Psionic-labs/Agent-Causality/blob/main/research_paper/agentic_causality_paper.pdf) by Vasant Kumar Mogia. It describes declared dependencies, field provenance, and counterfactual replay.
+- [Replit incident case study](https://github.com/Psionic-labs/Agent-Causality/blob/main/docs/case-study-replit.md). The example reconstructs the reported incident as a local LangGraph run.
+- [Contributing](https://github.com/Psionic-labs/Agent-Causality/blob/main/CONTRIBUTING.md), [verification](https://github.com/Psionic-labs/Agent-Causality/blob/main/TEST.md), and [release notes](https://github.com/Psionic-labs/Agent-Causality/blob/main/CHANGELOG.md).
+- [AGPL-3.0-only and commercial licensing](https://github.com/Psionic-labs/Agent-Causality/blob/main/LICENSING.md).
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Psionic-labs/Agent-Causality/main/mascot.png" alt="A detective robot examining a causal graph" width="180" />
+</p>
